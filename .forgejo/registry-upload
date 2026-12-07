@@ -136,7 +136,13 @@ upstream_version="$(dpkg-parsechangelog -l/dev/null --file "$dsc" -SVersion 2>/d
 echo "  version: $upstream_version"
 
 echo "=== extract (dpkg-source verifies the .dsc checksums) ==="
-( cd "$work" && dpkg-source -x "$(basename "$dsc")" src >/dev/null )
+#
+# --skip-patches, because this backport changes one of the source's own
+# patches. A plain extract applies the .dsc's debian/patches, and replacing
+# debian/ afterwards does not take them back out, so the build would run the
+# old patch and ignore ours. Left unapplied, dpkg-buildpackage applies the
+# overlaid debian/patches/series itself before it builds.
+( cd "$work" && dpkg-source --skip-patches -x "$(basename "$dsc")" src >/dev/null )
 
 echo "=== overlay this repository's packaging ==="
 rm -rf "$work/src/debian"
