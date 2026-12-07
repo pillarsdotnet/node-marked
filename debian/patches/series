@@ -1,0 +1,6 @@
+2001_man_global.patch
+0004-Fix-build-of-github-slugger.patch
+0005-Do-not-rollup-cjs.patch
+0006-do-not-rollup-everything.patch
+0007-Build-marked-extension-for-marked.patch
+ts6-github-slugger-moduleresolution.patch

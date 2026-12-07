@@ -1,0 +1,5 @@
+# Build material
+source-is-missing [*.html*]
+# False positives
+very-long-line-length-in-source-file *.md*
+very-long-line-length-in-source-file *.html*

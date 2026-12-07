@@ -1,0 +1,39 @@
+From: =?utf-8?q?Bastien_Roucari=C3=A8s?= <rouca@debian.org>
+Date: Fri, 12 Jun 2026 11:58:43 +0200
+Subject: Do not rollup cjs
+
+forwarded: not-needed
+---
+ marked-gfm-heading-id/rollup.config.js | 17 +++++++++++++++++
+ 1 file changed, 17 insertions(+)
+
+--- a/marked-gfm-heading-id/rollup.config.js
++++ b/marked-gfm-heading-id/rollup.config.js
+@@ -1,4 +1,12 @@
+ import { nodeResolve } from '@rollup/plugin-node-resolve';
++import { readFileSync } from 'node:fs';
++
++// rollup.config.js
++import { builtinModules } from 'node:module';
++const pkg = JSON.parse(
++  readFileSync('package.json', 'utf8'));
++
++
+ 
+ export default [
+   {
+@@ -16,6 +24,14 @@
+       file: 'lib/index.cjs',
+       format: 'cjs',
+     },
++    external: [
++      ...builtinModules,
++      ...builtinModules.map(m => `node:${m}`),
++      /^node_modules/,
++      id => id.includes('node_modules'),
++      ...Object.keys(pkg.dependencies || {}),
++      ...Object.keys(pkg.peerDependencies || {}),
++    ],
+     plugins: [nodeResolve()],
+   },
+ ];

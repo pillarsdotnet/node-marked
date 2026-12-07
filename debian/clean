@@ -1,0 +1,4 @@
+lib/
+github-slugger/regex.js
+github-slugger/*.d.ts
+marked-gfm-heading-id/lib/

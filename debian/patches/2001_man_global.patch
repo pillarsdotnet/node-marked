@@ -1,0 +1,31 @@
+From: =?utf-8?b?SsOpcsOpbXkgTGFs?= <kapouer@melix.org>
+Date: Fri, 12 Jun 2026 11:26:53 +0200
+Subject: simply spawn 'man marked' instead of trying to locate marked.1
+
+Forwarded: not-needed
+Reviewed-By: Yadd <yadd@debian.org>
+Last-Update: 2026-06-21
+---
+ bin/main.js | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+--- a/bin/main.js
++++ b/bin/main.js
+@@ -34,10 +34,15 @@
+     };
+ 
+     const __dirname = dirname(fileURLToPath(import.meta.url));
+-    const helpText = await readFile(resolve(__dirname, '../man/marked.1.md'), 'utf8');
++    let helpText = 'marked - a markdown parser. See: man marked';
++    try {
++      helpText = await readFile(resolve(__dirname, '../man/marked.1.md'), 'utf8');
++    } catch {
++      // man/marked.1.md is not installed in Debian; rely on the system man page
++    }
+ 
+     await new Promise(res => {
+-      const manProcess = spawn('man', [resolve(__dirname, '../man/marked.1')], options);
++      const manProcess = spawn('man', ['marked'], options);
+       nodeProcess.on('SIGINT', () => {
+         manProcess.kill('SIGINT');
+       });

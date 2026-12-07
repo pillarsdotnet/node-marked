@@ -1,0 +1,33 @@
+From: =?utf-8?q?Bastien_Roucari=C3=A8s?= <rouca@debian.org>
+Date: Fri, 12 Jun 2026 17:06:33 +0200
+Subject: Build marked extension for marked
+
+better compatibility
+
+forwarded: not-needed
+---
+ marked-gfm-heading-id/src/index.d.ts | 4 +++-
+ marked-mangle/src/index.d.ts         | 2 +-
+ 2 files changed, 4 insertions(+), 2 deletions(-)
+
+--- a/marked-gfm-heading-id/src/index.d.ts
++++ b/marked-gfm-heading-id/src/index.d.ts
+@@ -1,5 +1,7 @@
+ // eslint-disable-next-line no-unused-vars, @typescript-eslint/no-unused-vars
+-import type { MarkedExtension, marked } from 'marked';
++import type { marked } from 'marked';
++
++type MarkedExtension = Parameters<typeof marked.use>[0];
+ 
+ /** Options for configuring marked-gfm-heading-id extension */
+ interface GfmHeadingIdOptions {
+--- a/marked-mangle/src/index.d.ts
++++ b/marked-mangle/src/index.d.ts
+@@ -1,6 +1,6 @@
+ // eslint-disable-next-line @typescript-eslint/no-unused-vars, no-unused-vars
+ import type { marked } from 'marked';
+-import type { MarkedExtension } from 'marked';
++type MarkedExtension = Parameters<typeof marked.use>[0];
+ 
+ /**
+  * Mangle email address

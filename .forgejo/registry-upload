@@ -1,0 +1,201 @@
+#!/bin/bash
+# Copyright (c) 2026 Robert August Vincent II <pillarsdotnet@gmail.com>
+# Co-author: Claude Code.
+#
+# Rebuild an upstream Debian/Ubuntu source package for one Ubuntu series and
+# upload the resulting binaries to the Forgejo Debian registry.
+#
+# Usage: .forgejo/registry-upload <series> <release>   e.g. "resolute 26.04"
+#
+# This repository carries only debian/. The upstream source comes from the .dsc
+# named in .forgejo/upstream.conf, so a rebase onto a newer upstream is one
+# line there rather than a 250 MB commit. The packaging in debian/ is overlaid
+# on the extracted source, which is what makes this a BACKPORT rather than a
+# plain rebuild: debian/changelog carries our version, and for nodejs
+# debian/rules carries real patches.
+#
+# The version is <upstream>~ubuntu<release>~ppaN, with N read back from what
+# the registry already holds, so a rebuild of the same upstream bumps the
+# revision instead of colliding. A 409 means this exact version is already
+# published; that is not an error.
+#
+# Needs: root in a throwaway container, network, the Debian build tools, and
+# REGISTRY_TOKEN (a Forgejo token with write:package).
+set -euo pipefail
+
+# ------------------------------------------------------- vulnerability scan
+# The repository-root scan in .forgejo/workflows/registry.yml finds nothing
+# here: this repository carries only the packaging, and what ships is fetched
+# or built at build time. So the scan that matters runs below, over the thing
+# that actually ends up in the package.
+#
+# trivy is pinned and comes from this instance's own mirror -- see the
+# trivy-mirror repository -- so a build does not depend on github.com or
+# ghcr.io. The checksum is carried here rather than read from the mirror: one
+# fetched from the same place as the tarball would prove nothing. trivy's
+# cache is left at its default under $HOME, which the root scan has usually
+# already filled, so the database is downloaded once per job and not twice.
+TRIVY_VERSION="${TRIVY_VERSION:-0.77.0}"
+TRIVY_SHA256="${TRIVY_SHA256:-c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6}"
+TRIVY_MIRROR="${TRIVY_MIRROR:-https://forgejo.bobbalisa.org/api/packages/pillarsdotnet/generic/trivy}"
+# Set at the call site, not here: this runs before the script has worked
+# out where the repository is, and under `set -u` naming that variable
+# early is a fatal "unbound variable" rather than an empty string --
+# which is exactly how the first version of this failed, in five
+# repositories at once.
+
+# trivy_scan <fs|rootfs> <path>...
+#
+# "rootfs" for compiled binaries and "fs" for source trees: `trivy fs` over a
+# directory holding a Go binary reports it as "not scanned", while rootfs
+# reads the module set and toolchain version out of it. Getting that wrong is
+# a scan that passes without looking at anything.
+#
+# Everything to be scanned is staged into one directory first, so the scan
+# covers exactly what is named and not whatever else the build left lying
+# about -- a module or crate cache beside it would otherwise be scanned too,
+# and would report findings against code the package never links.
+trivy_scan() {
+  local mode="$1"; shift
+  local dir tgz
+  dir="$(mktemp -d)"
+  mkdir -p "$dir/stage"
+  cp -a "$@" "$dir/stage/"
+  tgz="trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz"
+  curl -fsSL -o "$dir/$tgz" "$TRIVY_MIRROR/$TRIVY_VERSION/$tgz"
+  echo "$TRIVY_SHA256  $dir/$tgz" | sha256sum -c - >/dev/null
+  tar -xzf "$dir/$tgz" -C "$dir" trivy
+  "$dir/trivy" "$mode" --no-progress --config "$TRIVY_CONFIG" "$dir/stage"
+}
+
+series="$1"
+release="$2"
+REGISTRY="${REGISTRY:-https://forgejo.bobbalisa.org/api/packages/pillarsdotnet/debian}"
+REGISTRY_USER="${REGISTRY_USER:-pillarsdotnet}"
+
+repo="$(git rev-parse --show-toplevel)"
+cd "$repo"
+# shellcheck source=/dev/null
+. .forgejo/upstream.conf
+
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT
+
+# Make the registry an apt source BEFORE build dependencies are resolved.
+#
+# These backports are a set, and they depend on each other. nodejs 24 needs
+#   libuv1-dev (>= 1.52.0~)
+# and resolute ships 1.51.0-2ubuntu1 -- which is precisely why the libuv1
+# backport exists. Without this the nodejs build fails resolving its
+# dependencies while the package that satisfies them sits in the registry,
+# invisible, published by its sibling an hour earlier.
+#
+# apt must also prefer the registry's version over the archive's where both
+# exist; ~ubuntu<release>~ppaN sorts above the plain archive version, so
+# normal version ordering already does that and no pin is needed.
+echo "=== add the Forgejo registry as an apt source ==="
+install -d /etc/apt/keyrings
+curl -fsS "$REGISTRY/repository.key" -o /etc/apt/keyrings/forgejo-registry.asc
+echo "deb [signed-by=/etc/apt/keyrings/forgejo-registry.asc] $REGISTRY $series main" \
+  >/etc/apt/sources.list.d/forgejo-registry.list
+apt-get update -qq
+
+echo "=== install this package's build dependencies ==="
+# Here, not in the workflow: they must be resolved AFTER the registry is an
+# apt source, or a sibling backport's package cannot satisfy them. Verbose on
+# purpose -- `apt-get -qq` hid which dependency was unsatisfiable and turned a
+# one-line "libuv1-dev (>= 1.52.0~) is not installable" into a bare
+# "Unable to install all build-dep packages".
+DEBIAN_FRONTEND=noninteractive mk-build-deps --install --remove \
+  --tool 'apt-get -y --no-install-recommends -o Debug::pkgProblemResolver=true' \
+  debian/control
+
+echo "=== upstream source ==="
+echo "  package: $UPSTREAM_SOURCE"
+echo "  dsc    : $UPSTREAM_DSC"
+# -d downloads without extracting; -u skips the OpenPGP check, which would
+# need Debian's keyring in the container. The .dsc's own sha256sums still
+# cover every tarball, and dpkg-source verifies them on extract below.
+#
+# Output is NOT swallowed, and the exit status is NOT trusted. dget prints its
+# failure and then exits 0 -- the first run of this script hid a plain 404
+# behind >/dev/null and reported nothing but a bare exit 1 three steps later.
+# Debian removes superseded versions from the pool, so a stale UPSTREAM_DSC
+# 404s, which is the single most likely thing to go wrong here.
+( cd "$work" && dget -d -u "$UPSTREAM_DSC" ) || true
+if ! ls "$work"/*.dsc >/dev/null 2>&1; then
+    echo "FATAL: could not fetch $UPSTREAM_DSC" >&2
+    echo "       Debian drops superseded versions from the pool; check" >&2
+    echo "       $(dirname "$UPSTREAM_DSC")/ for the current one and update" >&2
+    echo "       UPSTREAM_DSC in .forgejo/upstream.conf." >&2
+    exit 1
+fi
+dsc="$(ls "$work"/*.dsc)"
+upstream_version="$(dpkg-parsechangelog -l/dev/null --file "$dsc" -SVersion 2>/dev/null || \
+                    awk '/^Version:/{print $2; exit}' "$dsc")"
+echo "  version: $upstream_version"
+
+echo "=== extract (dpkg-source verifies the .dsc checksums) ==="
+( cd "$work" && dpkg-source -x "$(basename "$dsc")" src >/dev/null )
+
+echo "=== overlay this repository's packaging ==="
+rm -rf "$work/src/debian"
+cp -a debian "$work/src/debian"
+
+# Next ~ppaN for this series: read what the registry already has rather than
+# guessing, so a rebuild of an unchanged upstream does not collide.
+echo "=== decide the revision ==="
+published="$( { curl -fsS "$REGISTRY/dists/$series/main/binary-amd64/Packages" 2>/dev/null || true; } |
+  awk -v p="$UPSTREAM_SOURCE" '/^Package: /{pkg=$2} /^Version: /{if (pkg==p) print $2}' |
+  grep -F "${upstream_version}~ubuntu${release}~ppa" || true )"
+n=1
+if [ -n "$published" ]; then
+  n=$(( $(printf '%s\n' "$published" | sed 's/.*~ppa//' | sort -n | tail -1) + 1 ))
+fi
+version="${upstream_version}~ubuntu${release}~ppa${n}"
+echo "  publishing as: $version"
+
+echo "=== set the changelog entry ==="
+( cd "$work/src" && DEBEMAIL="pillarsdotnet@gmail.com" \
+  DEBFULLNAME="Robert August Vincent II (Bob)" \
+  dch --newversion "$version" --distribution "$series" --force-bad-version \
+      "Rebuild of $UPSTREAM_SOURCE $upstream_version for $series." )
+
+echo "=== build (as an unprivileged user) ==="
+# Not as root. Test suites routinely refuse to run as root, and libuv's says so
+# outright -- "The libuv test suite cannot be run as root" -- which failed the
+# first build here. Launchpad never hit it because its builders are
+# unprivileged; a container is root by default, so the build has to drop
+# privileges itself.
+#
+# Skipping the tests with DEB_BUILD_OPTIONS=nocheck would also have made the
+# build pass, by not running the thing that was complaining. Building as a
+# normal user is what Launchpad did and keeps the test suite doing its job.
+if ! id -u builder >/dev/null 2>&1; then
+    useradd --create-home --shell /bin/bash builder
+fi
+chown -R builder:builder "$work"
+runuser -u builder -- bash -c "cd '$work/src' && dpkg-buildpackage -b -us -uc" || {
+  echo "FATAL: dpkg-buildpackage failed" >&2; exit 1; }
+
+echo "=== scan the built tree ==="
+# The unpacked source, which is what this rebuilds. Its package.json and
+# lockfiles are what trivy reads; the build bundles nothing from npm, since
+# every dependency comes from a Debian package.
+TRIVY_CONFIG="$repo/trivy.yaml"
+trivy_scan fs "$work/src"
+
+echo "=== upload ==="
+shopt -s nullglob
+debs=( "$work"/*.deb "$work"/*.ddeb )
+[ ${#debs[@]} -gt 0 ] || { echo "FATAL: the build produced no .deb" >&2; exit 1; }
+for deb in "${debs[@]}"; do
+  code="$(curl -sS -o /dev/null -w '%{http_code}' -u "$REGISTRY_USER:$REGISTRY_TOKEN" \
+          --upload-file "$deb" "$REGISTRY/pool/$series/main/upload")"
+  case "$code" in
+    20*) echo "  uploaded $(basename "$deb")" ;;
+    409) echo "  already present: $(basename "$deb")" ;;
+    *)   echo "FATAL: upload of $(basename "$deb") failed with HTTP $code" >&2; exit 1 ;;
+  esac
+done
+echo "=== done: $version ==="

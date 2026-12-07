@@ -1,0 +1,23 @@
+#!/bin/sh
+set -efu
+
+cd $AUTOPKGTEST_TMP
+cat << EOF | marked -o test.html
+An h1 header
+============
+
+Paragraphs are separated by a blank line.
+
+2nd paragraph. *Italic*, **bold**. Itemized lists
+look like:
+
+  * this one
+  * that one
+
+EOF
+
+md=$(md5sum test.html | cut -d" " -f 1)
+exp="94ca1c6bf4d2a74c338b7f0741167082"
+echo "expecting $exp, got $md"
+test "$md" = "$exp" 
+echo "ok"

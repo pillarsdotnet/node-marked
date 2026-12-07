@@ -1,0 +1,17 @@
+Description: github-slugger: use the bundler module resolution
+ moduleResolution=node10 is rejected by TypeScript 6; the component is pure
+ ESM, so the bundler resolution is the right replacement.
+Author: Xavier Guimard <yadd@debian.org>
+Forwarded: not-needed
+Last-Update: 2026-08-16
+--- a/github-slugger/tsconfig.json
++++ b/github-slugger/tsconfig.json
+@@ -4,7 +4,7 @@
+     "target": "es2022",
+     "lib": ["es2022"],
+     "module": "esnext",
+-    "moduleResolution": "node",
++    "moduleResolution": "bundler",
+     "allowJs": true,
+     "checkJs": true,
+     "declaration": true,

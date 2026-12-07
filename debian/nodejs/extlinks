@@ -1,0 +1,6 @@
+diff	test
+parse5-sax-parser	test
+@unicode/unicode-16.0.0
+rollup
+regenerate
+@rollup/plugin-node-resolve

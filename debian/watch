@@ -1,0 +1,23 @@
+Version: 5
+Version-Schema: checksum
+
+Template: github
+Version-Type: STABLE_VERSION
+owner: markedjs
+project: marked
+Repacksuffix: +ds
+
+Component: marked-gfm-heading-id
+Template: github
+owner: markedjs
+Project: marked-gfm-heading-id
+
+Component: marked-mangle
+Template: github
+owner: markedjs
+project: marked-mangle
+
+Component: github-slugger
+Template: github
+owner: Flet
+project: github-slugger
