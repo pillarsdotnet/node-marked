@@ -131,7 +131,31 @@ install -d /etc/apt/keyrings
 curl -fsS "$REGISTRY/repository.key" -o /etc/apt/keyrings/forgejo-registry.asc
 echo "deb [signed-by=/etc/apt/keyrings/forgejo-registry.asc] $REGISTRY $series main" \
   >/etc/apt/sources.list.d/forgejo-registry.list
+
+# THE REGISTRY'S OWN node-marked MUST NOT RESOLVE THIS BUILD'S DEPENDENCIES.
+# Without this pin the package blocks its own rebuild, and the whole chain is
+# in the archive's own metadata:
+#
+#   node-marked-build-deps Depends node-marked-man   (a build dependency)
+#   node-marked-man 1.3.6-1 Depends node-marked (>= 4.2.2)
+#   node-marked 18.0.6 Breaks node-marked-man (<< 2.1.1-2~)
+#
+# So with the registry as a source, apt prefers the 18.0.6 this repository
+# published, that version breaks the only node-marked-man resolute carries, and
+# the build dependencies become unsatisfiable. Measured 2026-12-23: the same
+# resolution succeeds against the archive alone, 346 packages, and fails the
+# moment the registry is added. That is why the 2026-12-07 run passed and this
+# one did not -- nothing changed but the registry gaining its own node-marked.
+#
+# Pinned to -1 rather than dropping the source, so a sibling backport can still
+# satisfy something here later. This package needs nothing else from the
+# registry: every one of its build dependencies is in resolute.
+printf 'Package: node-marked\nPin: origin %s\nPin-Priority: -1\n' \
+  "$(printf '%s' "${REGISTRY#https://}" | cut -d/ -f1)" \
+  >/etc/apt/preferences.d/no-self-build-dep
+
 apt-get update -qq
+apt-cache policy node-marked | sed 's/^/  /' >&2
 
 echo "=== install this package's build dependencies ==="
 # Here, not in the workflow: they must be resolved AFTER the registry is an
