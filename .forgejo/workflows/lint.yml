@@ -13,6 +13,9 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+  # Called by registry.yml, so publishing waits on a green lint rather
+  # than racing it. One definition, used by both.
+  workflow_call:
 
 jobs:
   lint:

@@ -45,7 +45,17 @@ on:
   workflow_dispatch:
 
 jobs:
+  # PUBLISHING WAITS ON A GREEN LINT. These are two workflows and
+  # nothing ordered them: measured on PSScriptAnalyzer 2026-12-22,
+  # registry.yml finished 25s before lint.yml for the same commit, so a
+  # lint failure could not have stopped the upload it was meant to gate.
+  # This Forgejo has no workflow_run trigger, but it does expand local
+  # reusable workflows, so lint.yml is called rather than copied.
+  lint:
+    uses: ./.forgejo/workflows/lint.yml
+
   publish:
+    needs: lint
     strategy:
       fail-fast: false
       matrix:
