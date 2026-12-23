@@ -12,7 +12,8 @@
 # This file lives in .forgejo/workflows, which GitHub never reads, so it runs
 # on Forgejo alone.
 #
-# Needs secret REGISTRY_TOKEN: a Forgejo token with write:package.
+# Needs no secret: the job publishes as its own identity, which an authorized
+# integration answers with write:package. Hence enable-openid-connect below.
 name: Registry
 
 on:
@@ -54,6 +55,9 @@ jobs:
           - series: resolute
             release: "26.04"
     runs-on: docker
+    # The job's own identity publishes: the forge mints an id token for it
+    # and an authorized integration answers with write:package.
+    enable-openid-connect: true
     # The target series' own image, so the build sees that series' toolchain
     # and library versions. These images carry no node, so the checkout is
     # plain git rather than actions/checkout.
@@ -112,7 +116,5 @@ jobs:
           ./trivy fs --no-progress .
           rm -f "$tgz" trivy
       - name: Build and upload
-        env:
-          REGISTRY_TOKEN: ${{ secrets.REGISTRY_TOKEN }}
         working-directory: src
         run: .forgejo/registry-upload ${{ matrix.series }} ${{ matrix.release }}

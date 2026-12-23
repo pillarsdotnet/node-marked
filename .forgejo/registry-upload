@@ -19,9 +19,42 @@
 # revision instead of colliding. A 409 means this exact version is already
 # published; that is not an error.
 #
-# Needs: root in a throwaway container, network, the Debian build tools, and
-# REGISTRY_TOKEN (a Forgejo token with write:package).
+# Needs: root in a throwaway container, network and the Debian build tools.
+# No stored secret: the job's own identity mints the write:package
+# credential, and REGISTRY_TOKEN only overrides it by hand.
 set -euo pipefail
+
+# MINT A REGISTRY CREDENTIAL FROM THIS JOB'S OWN IDENTITY.
+#
+# There is no stored secret behind package publishing any more. A job that
+# sets "enable-openid-connect: true" is handed a short-lived id token; the
+# forge's authorized integration checks its claims against a rule and answers
+# with write:package. See docs/TODO.md in bobbalisa_public.
+#
+# CALLED AT THE POINT OF USE, not once at the top, because an id token lives
+# one hour and a build can outlast that: the nodejs package has taken 2h56m
+# to reach its upload. Minting per upload costs one fast call to the forge and
+# removes the whole class of "worked for every package but the slowest".
+#
+# REGISTRY_TOKEN still wins when it is set, so running this by hand with a
+# personal token behaves exactly as it did before.
+registry_token() {
+  if [ -n "${REGISTRY_TOKEN:-}" ]; then
+    printf '%s' "$REGISTRY_TOKEN"
+    return 0
+  fi
+  if [ -z "${ACTIONS_ID_TOKEN_REQUEST_URL:-}" ]; then
+    echo "FATAL: no REGISTRY_TOKEN, and no Actions id token to mint one from." >&2
+    echo "       In a workflow, set enable-openid-connect: true on the job." >&2
+    return 1
+  fi
+  curl -sS --fail-with-body \
+    -H "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+    "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=${REGISTRY_AUDIENCE:-u:1:c757c004-4d6d-4a8f-a231-fdcc8b49114c}" \
+    | sed -n 's/.*"value":"\([^"]*\)".*/\1/p' | grep . || {
+      echo "FATAL: the forge returned no id token" >&2
+      return 1; }
+}
 
 # ------------------------------------------------------- vulnerability scan
 # The repository-root scan in .forgejo/workflows/registry.yml finds nothing
@@ -196,7 +229,7 @@ shopt -s nullglob
 debs=( "$work"/*.deb "$work"/*.ddeb )
 [ ${#debs[@]} -gt 0 ] || { echo "FATAL: the build produced no .deb" >&2; exit 1; }
 for deb in "${debs[@]}"; do
-  code="$(curl -sS -o /dev/null -w '%{http_code}' -u "$REGISTRY_USER:$REGISTRY_TOKEN" \
+  code="$(curl -sS -o /dev/null -w '%{http_code}' -u "$REGISTRY_USER:$(registry_token)" \
           --upload-file "$deb" "$REGISTRY/pool/$series/main/upload")"
   case "$code" in
     20*) echo "  uploaded $(basename "$deb")" ;;
