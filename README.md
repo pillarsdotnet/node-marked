@@ -43,6 +43,19 @@ that the build applies this repository's `debian/patches` rather than the ones
 in the `.dsc`. A plain extract applies the `.dsc`'s patches, and replacing
 `debian/` afterwards doesn't undo them.
 
+## The sibling it needs
+
+`node-marked-man` is a build dependency of this package, and `resolute` ships
+only 1.3.6-1, which the 18.0.6 built here declares `Breaks` against. So on
+`resolute` this package blocked its own rebuild the moment the registry
+carried it, and an apt preference pinning it to -1 during its own build was
+the workaround. The `node-marked-man` repository next door publishes 2.1.1-2,
+which clears that bound, so the pin came out on 2026-12-23 and the chain
+resolves on its own.
+
+**The pair moves together, and the sibling publishes first.** If a build here
+fails resolving its build dependencies, look there before looking here.
+
 ## Versioning
 
 `<upstream>~ubuntu<release>~ppaN`, for example
