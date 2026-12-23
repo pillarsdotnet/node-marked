@@ -224,6 +224,43 @@ echo "=== scan the built tree ==="
 TRIVY_CONFIG="$repo/trivy.yaml"
 trivy_scan fs "$work/src"
 
+# ------------------------------------------------------------- smoke test
+# INSTALL WHAT IS ABOUT TO BE PUBLISHED AND USE IT, before the upload rather
+# than after. A green build only says the compiler was happy; it does not say
+# the deb unpacks, that its dependencies resolve, or that what it ships runs.
+# The registry is what the fleet installs from, so this job is the last thing
+# that can catch a broken package, and only while the deb is still local.
+#
+# apt-get install, not dpkg -i, so the declared dependencies are resolved and
+# tested rather than assumed. The expected value is named once, in "want": a
+# failure message that repeats the expectation instead of reading it can
+# disagree with the test it describes.
+#
+# Rendering a heading is the check rather than a version string: this package
+# is versioned on Debian's component scheme, which does not match what marked
+# itself reports, and rendering proves both the command and the module work.
+
+echo "=== smoke test: install and use the package ===" >&2
+shopt -s nullglob
+smoke_debs=( "$work"/*.deb )
+[ ${#smoke_debs[@]} -gt 0 ] || {
+  echo "FATAL: the build produced no .deb to smoke test" >&2; exit 1; }
+DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --allow-downgrades \
+  "${smoke_debs[@]}" >&2
+
+want="<h1"
+smoke="$(printf '# Smoke\n' | marked 2>&1)" || {
+  echo "FATAL: the installed marked did not render:" >&2
+  echo "$smoke" >&2
+  exit 1; }
+case "$smoke" in
+  *"$want"*) echo "smoke test passed: the installed command rendered markdown to HTML" >&2 ;;
+  *)
+    echo "FATAL: the installed package ran but did not report what was expected." >&2
+    echo "       wanted $want, got: $smoke" >&2
+    exit 1 ;;
+esac
+
 echo "=== upload ==="
 shopt -s nullglob
 debs=( "$work"/*.deb "$work"/*.ddeb )
