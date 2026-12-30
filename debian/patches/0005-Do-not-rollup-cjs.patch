@@ -3,13 +3,10 @@ Date: Fri, 12 Jun 2026 11:58:43 +0200
 Subject: Do not rollup cjs
 
 forwarded: not-needed
----
- marked-gfm-heading-id/rollup.config.js | 17 +++++++++++++++++
- 1 file changed, 17 insertions(+)
 
 --- a/marked-gfm-heading-id/rollup.config.js
 +++ b/marked-gfm-heading-id/rollup.config.js
-@@ -1,4 +1,12 @@
+@@ -1,4 +1,11 @@
  import { nodeResolve } from '@rollup/plugin-node-resolve';
 +import { readFileSync } from 'node:fs';
 +
@@ -18,11 +15,10 @@ forwarded: not-needed
 +const pkg = JSON.parse(
 +  readFileSync('package.json', 'utf8'));
 +
-+
+ import copy from 'rollup-plugin-copy';
  
  export default [
-   {
-@@ -16,6 +24,14 @@
+@@ -17,6 +24,14 @@
        file: 'lib/index.cjs',
        format: 'cjs',
      },
@@ -34,6 +30,6 @@ forwarded: not-needed
 +      ...Object.keys(pkg.dependencies || {}),
 +      ...Object.keys(pkg.peerDependencies || {}),
 +    ],
-     plugins: [nodeResolve()],
-   },
- ];
+     plugins: [
+       nodeResolve(),
+       copy({

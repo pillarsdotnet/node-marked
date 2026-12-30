@@ -1,5 +1,1 @@
-# Test against the marked built in this tree, not the one installed in
-# /usr/share/nodejs, which on an older series is an older major version.
-# Jest resolves the system copy ahead of a local node_modules, so map the
-# name outright.
-jest --verbose --moduleNameMapper="{\"^marked\$\": \"$(cd .. && pwd)/lib/marked.esm.js\"}"
+jest --verbose

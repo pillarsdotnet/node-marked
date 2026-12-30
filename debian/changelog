@@ -1,3 +1,75 @@
+node-marked (18.4.5+~cs7.2.19-1) unstable; urgency=medium
+
+  * New upstream release, marked 18.4.5, fetched from upstream's own tags
+    rather than from an Ubuntu .dsc. No archive carries this version: the
+    newest packaged anywhere is 18.4.2+~cs7.2.19-2 in tenacious, one series
+    beyond the resolute this backport targets. debian/watch already names
+    the project and its three components and computes the +~cs checksum
+    version from theirs, so uscan is what assembles it -- and its repack
+    reproduces Debian's own orig tarballs byte for byte, which is how the
+    fetch is verified rather than trusted.
+  * Take debian/ from Debian's 18.4.2+~cs7.2.19-2 rather than refreshing
+    the 18.0.6 series by hand. All six patches then apply to 18.4.5 with no
+    fuzz and no offset.
+  * Keep building the slugger's regex against Unicode 16, not 18. Debian
+    moved to @unicode/unicode-18.0.0, which only tenacious packages, and
+    whose files are .mjs where 16's are .js; resolute carries
+    node-unicode-16.0.0 1.6.7+ds-1build1 and nothing else. The cost is that
+    code points added in Unicode 17 and 18 are not treated as alphabetic
+    when a heading slug is generated. The benefit is one fewer package to
+    backport, and this repository's own 0004 patch already expressed that
+    choice.
+  * node-rollup-plugin-copy is a real new build dependency: 18.4.x's
+    marked-gfm-heading-id/rollup.config.js imports it upstream. It is in
+    stonking and tenacious and absent from resolute, so this build is the
+    thing that will say whether resolute can satisfy it.
+
+ -- Robert August Vincent II (Bob) <pillarsdotnet@gmail.com>  Tue, 30 Dec 2026 06:45:00 -0500
+
+node-marked (18.4.2+~cs7.2.19-2) unstable; urgency=medium
+
+  * Team upload
+  * Build with Unicode 18
+
+ -- Xavier Guimard <yadd@debian.org>  Thu, 24 Dec 2026 12:18:30 +0100
+
+node-marked (18.4.2+~cs7.2.19-1) unstable; urgency=medium
+
+  * Team upload
+  * New upstream version 18.4.2+~cs7.2.19
+  * Refresh patches
+  * Add build-dependency: node-rollup-plugin-copy
+
+ -- Xavier Guimard <yadd@debian.org>  Fri, 18 Dec 2026 16:25:43 +0100
+
+node-marked (18.1.1+~cs7.2.18-2) unstable; urgency=medium
+
+  * Team upload
+  * Fix FTBFS with Unicode 17 data (closes: #1158142)
+
+ -- Xavier Guimard <yadd@debian.org>  Fri, 18 Dec 2026 14:48:19 +0100
+
+node-marked (18.1.1+~cs7.2.18-1) unstable; urgency=medium
+
+  * Team upload
+  * New upstream version 18.1.1+~cs7.2.18
+
+ -- Xavier Guimard <yadd@debian.org>  Thu, 15 Oct 2026 09:04:32 +0200
+
+node-marked (18.0.13+~cs7.2.18-1) unstable; urgency=medium
+
+  * Team upload
+  * New upstream version 18.0.13+~cs7.2.18
+
+ -- Xavier Guimard <yadd@debian.org>  Mon, 21 Sep 2026 16:45:29 +0200
+
+node-marked (18.0.13+~cs7.2.17-1) unstable; urgency=medium
+
+  * Team upload
+  * New upstream version 18.0.13+~cs7.2.17
+
+ -- Xavier Guimard <yadd@debian.org>  Thu, 17 Sep 2026 09:12:29 +0200
+
 node-marked (18.0.6+~cs7.2.17-2) unstable; urgency=medium
 
   * Team upload
