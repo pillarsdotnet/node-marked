@@ -13,7 +13,6 @@ Build-Depends: debhelper-compat (= 13)
  , node-unicode-16.0.0
  , node-regenerate
  , node-typescript
- , node-rollup-plugin-copy
  , node-rollup-plugin-node-resolve
  , jest <!nocheck>
 Standards-Version: 4.7.4

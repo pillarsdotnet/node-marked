@@ -1,0 +1,37 @@
+Description: build without rollup-plugin-copy
+ The plugin's whole contribution to this build is one file copy:
+ src/index.d.ts to lib/index.d.cts. It is a 28 kB build-time dependency
+ that stonking and tenacious package and resolute does not, so requiring
+ it would mean backporting it -- measured 2026-12-30, it is the single
+ unsatisfiable build dependency of 18.4.x on resolute.
+ .
+ The copy moves to debian/nodejs/marked-gfm-heading-id/build, which runs
+ immediately after rollup, so the installed files are unchanged.
+Author: Robert August Vincent II (Bob) <pillarsdotnet@gmail.com>
+Forwarded: not-needed
+Last-Update: 2026-12-30
+Index: salsa/marked-gfm-heading-id/rollup.config.js
+===================================================================
+--- salsa.orig/marked-gfm-heading-id/rollup.config.js
++++ salsa/marked-gfm-heading-id/rollup.config.js
+@@ -6,7 +6,6 @@ import { builtinModules } from 'node:mod
+ const pkg = JSON.parse(
+   readFileSync('package.json', 'utf8'));
+ 
+-import copy from 'rollup-plugin-copy';
+ 
+ export default [
+   {
+@@ -32,11 +31,6 @@ export default [
+       ...Object.keys(pkg.dependencies || {}),
+       ...Object.keys(pkg.peerDependencies || {}),
+     ],
+-    plugins: [
+-      nodeResolve(),
+-      copy({
+-        targets: [{ src: 'src/index.d.ts', dest: 'lib', rename: 'index.d.cts' }],
+-      }),
+-    ],
++    plugins: [nodeResolve()],
+   },
+ ];

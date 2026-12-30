@@ -19,10 +19,15 @@ node-marked (18.4.5+~cs7.2.19-1) unstable; urgency=medium
     when a heading slug is generated. The benefit is one fewer package to
     backport, and this repository's own 0004 patch already expressed that
     choice.
-  * node-rollup-plugin-copy is a real new build dependency: 18.4.x's
-    marked-gfm-heading-id/rollup.config.js imports it upstream. It is in
-    stonking and tenacious and absent from resolute, so this build is the
-    thing that will say whether resolute can satisfy it.
+  * Build without node-rollup-plugin-copy. 18.4.x's
+    marked-gfm-heading-id/rollup.config.js imports it upstream, and it is
+    the single build dependency resolute cannot satisfy -- measured in a
+    resolute container, where every other one resolves and apt does not
+    know this name at all. Its whole contribution to the build is copying
+    src/index.d.ts to lib/index.d.cts, so patch 0008 drops the import and
+    the plugin call and the component's own build script does that copy
+    straight after rollup. The installed files are unchanged, and no second
+    package has to be backported for a 28 kB build-time helper.
 
  -- Robert August Vincent II (Bob) <pillarsdotnet@gmail.com>  Tue, 30 Dec 2026 06:45:00 -0500
 

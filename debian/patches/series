@@ -4,3 +4,4 @@
 0006-do-not-rollup-everything.patch
 0007-Build-marked-extension-for-marked.patch
 ts6-github-slugger-moduleresolution.patch
+0008-build-without-rollup-plugin-copy.patch

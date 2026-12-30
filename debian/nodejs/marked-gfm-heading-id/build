@@ -1,1 +1,6 @@
 rollup -c rollup.config.js
+
+# What rollup-plugin-copy did, before 0008 dropped it. Upstream's config
+# used the plugin for this one file and nothing else, and the plugin is
+# packaged in stonking and tenacious but not in resolute.
+cp src/index.d.ts lib/index.d.cts
